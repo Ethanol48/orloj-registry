@@ -15,6 +15,10 @@ pnpm workspace monorepo (see [pnpm-workspace.yaml](pnpm-workspace.yaml)):
 
 The root `package.json` declares no scripts; commands are run inside individual packages.
 
+## Kaspa work in progress
+
+This fork is adding Kaspa L1 support (Argent covenants via kascov.io). **Start with [docs/kaspa/PLAN.md](docs/kaspa/PLAN.md)**; the other files in `docs/kaspa/` are research context, read on demand.
+
 ## Toolchain (non-obvious)
 
 - **Node 24.15.0** is pinned via [.npmrc](.npmrc) (`use-node-version=24.15.0`) with `engine-strict=true`. pnpm will refuse to install on the wrong Node.
