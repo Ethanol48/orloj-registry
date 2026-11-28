@@ -25,6 +25,8 @@ interface RegistryMcp {
   nativeToken?: boolean;
   symbol?: string;
   decimals?: number;
+  chain?: "kaspa";
+  network?: string;
 }
 
 function mapToMcp(item: RegistryMcp, registryUrl: string): Mcp {
@@ -33,11 +35,13 @@ function mapToMcp(item: RegistryMcp, registryUrl: string): Mcp {
     name: item.contractName,
     author: typeof item.address === "string" ? item.address : item.name,
     summary: "",
-    chain: CHAIN_NAMES[item.chainId] ?? `Chain ${item.chainId}`,
+    chain: item.chain === "kaspa"
+      ? `Kaspa ${item.network ?? ""}`.trim()
+      : CHAIN_NAMES[item.chainId] ?? `Chain ${item.chainId}`,
     chainId: item.chainId,
     contract: typeof item.address === "string" ? item.address : "",
     mcpUrl: `${registryUrl}${item.url}`,
-    tags: item.nativeToken ? ["Native Token"] : [],
+    tags: item.nativeToken ? ["Native Token"] : item.chain === "kaspa" ? ["Kaspa"] : [],
     interfaces: item.toolCount,
     callsLast24h: 0,
     audited: false,

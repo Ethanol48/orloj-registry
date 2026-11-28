@@ -108,7 +108,13 @@
     "checkChainId": "Chain ID valid",
     "howItWorks": "how it works",
     "howItWorksDesc": "ORLOJ fetches the verified ABI from Sourcify, resolves proxy implementations, and generates a typed MCP server you can bind to any agent in one command.",
-    "howItWorksNativeDesc": "ORLOJ registers the chain's native currency (ETH, MATIC, etc.) as an MCP server, exposing balance and transfer tools any agent can use directly."
+    "howItWorksNativeDesc": "ORLOJ registers the chain's native currency (ETH, MATIC, etc.) as an MCP server, exposing balance and transfer tools any agent can use directly.",
+    "typeKaspa": "Kaspa covenant app",
+    "kaspaArtifact": "Argent artifact.json",
+    "kaspaArtifactHint": "The artifact.json produced by argentc build (the covenant's ABI). Kaspa testnet-10.",
+    "kaspaArtifactInvalid": "Invalid artifact",
+    "checkArtifact": "Artifact loaded",
+    "howItWorksKaspaDesc": "ORLOJ reads the Argent artifact (actors, entries, state layout) and generates one MCP tool per covenant entry, plus state readers backed by kascov.io. Your agent's vault key is also its Kaspa wallet."
   },
   "docs": {
     "pill": "documentation",

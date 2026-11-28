@@ -1,6 +1,7 @@
 pub mod abi_codec;
 pub mod auth;
 pub mod db;
+pub mod kaspa;
 pub mod mcps;
 pub mod registry;
 pub mod server;

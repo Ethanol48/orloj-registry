@@ -94,7 +94,59 @@ impl DbPool {
         .await
         .context("ensure_tables failed")?;
 
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS kaspa_app (
+                app_id          TEXT         PRIMARY KEY,
+                network         TEXT         NOT NULL,
+                app_name        TEXT         NOT NULL,
+                artifact        JSONB        NOT NULL,
+                registered_at   TIMESTAMPTZ  NOT NULL DEFAULT now()
+            )",
+        )
+        .execute(&self.pool)
+        .await
+        .context("ensure_tables kaspa_app failed")?;
+
         Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Kaspa Argent apps (artifact.json from argentc)
+// ---------------------------------------------------------------------------
+
+impl DbPool {
+    pub async fn upsert_kaspa_app(&self, app_id: &str, network: &str, app_name: &str, artifact: &Value) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO kaspa_app (app_id, network, app_name, artifact) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (app_id) DO UPDATE SET artifact = EXCLUDED.artifact, app_name = EXCLUDED.app_name",
+        )
+        .bind(app_id)
+        .bind(network)
+        .bind(app_name)
+        .bind(artifact)
+        .execute(&self.pool)
+        .await
+        .context("upsert_kaspa_app failed")?;
+        Ok(())
+    }
+
+    pub async fn load_kaspa_app(&self, app_id: &str, network: &str) -> Result<Option<Value>> {
+        let row: Option<(Value,)> = sqlx::query_as("SELECT artifact FROM kaspa_app WHERE app_id = $1 AND network = $2")
+            .bind(app_id)
+            .bind(network)
+            .fetch_optional(&self.pool)
+            .await
+            .context("load_kaspa_app failed")?;
+        Ok(row.map(|r| r.0))
+    }
+
+    /// (app_id, network, app_name, artifact)
+    pub async fn list_kaspa_apps(&self) -> Result<Vec<(String, String, String, Value)>> {
+        sqlx::query_as("SELECT app_id, network, app_name, artifact FROM kaspa_app ORDER BY registered_at")
+            .fetch_all(&self.pool)
+            .await
+            .context("list_kaspa_apps failed")
     }
 }
 

@@ -18,6 +18,10 @@ sqlx = { version = "0.8", features = ["postgres", "runtime-tokio", "tls-rustls",
 reqwest = { version = "0.12", features = ["json"] }
 base64 = "0.22"
 dotenvy = "0.15"
+kaspa-consensus-core = "2.1.0"
+kaspa-addresses = "2.1.0"
+kaspa-txscript = "2.2.0"
+secp256k1 = { version = "0.29.1", features = ["global-context"] }
 
 [[bin]]
 name = "orloj-backend-rust"

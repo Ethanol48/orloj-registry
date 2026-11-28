@@ -108,7 +108,13 @@
     "checkChainId": "链 ID 有效",
     "howItWorks": "工作原理",
     "howItWorksDesc": "ORLOJ 从 Sourcify 获取已验证的 ABI，解析代理实现，并生成类型化的 MCP 服务器，您可以用一个命令将其绑定到任何代理。",
-    "howItWorksNativeDesc": "ORLOJ 将链的原生货币（ETH、MATIC 等）注册为 MCP 服务器，提供余额查询和转账工具，任何代理均可直接使用。"
+    "howItWorksNativeDesc": "ORLOJ 将链的原生货币（ETH、MATIC 等）注册为 MCP 服务器，提供余额查询和转账工具，任何代理均可直接使用。",
+    "typeKaspa": "Kaspa 契约应用",
+    "kaspaArtifact": "Argent artifact.json",
+    "kaspaArtifactHint": "argentc build 生成的 artifact.json（契约的 ABI）。Kaspa testnet-10。",
+    "kaspaArtifactInvalid": "无效的 artifact",
+    "checkArtifact": "已加载 artifact",
+    "howItWorksKaspaDesc": "ORLOJ 读取 Argent artifact（参与者、入口、状态），为每个契约入口生成一个 MCP 工具，并通过 kascov.io 提供状态读取。你的代理的保险库密钥同时也是它的 Kaspa 钱包。"
   },
   "docs": {
     "pill": "文档",

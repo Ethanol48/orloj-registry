@@ -439,7 +439,7 @@ pub async fn oneclaw_bearer_token(base_url: &str, api_key: &str) -> Result<Strin
 /// Response body (raw, no SDK envelope): { "type": "private_key", "value": "0x..." }
 ///
 /// Mirrors client.secrets.get(vaultId, signingKeyPath) in the 1Claw SDK (secrets.js).
-async fn oneclaw_get_secret(vault_id: &str, path: &str) -> Result<String> {
+pub(crate) async fn oneclaw_get_secret(vault_id: &str, path: &str) -> Result<String> {
     let api_key = std::env::var("ONECLAW_API_KEY").context("ONECLAW_API_KEY not set")?;
     let base_url = std::env::var("ONECLAW_BASE_URL")
         .unwrap_or_else(|_| "https://api.1claw.xyz".to_string());

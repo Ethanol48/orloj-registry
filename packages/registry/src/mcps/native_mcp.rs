@@ -395,11 +395,11 @@ impl<P: Provider<Ethereum> + Send + Sync + 'static> NativeMcpServer<P> {
     }
 }
 
-fn json_rpc_ok(id: Option<Value>, result: Value) -> Value {
+pub(crate) fn json_rpc_ok(id: Option<Value>, result: Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "result": result })
 }
 
-fn json_rpc_error(id: Option<Value>, code: i32, message: String) -> Value {
+pub(crate) fn json_rpc_error(id: Option<Value>, code: i32, message: String) -> Value {
     json!({
         "jsonrpc": "2.0",
         "id": id,

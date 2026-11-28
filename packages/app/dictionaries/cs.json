@@ -108,7 +108,13 @@
     "checkChainId": "ID sítě je platné",
     "howItWorks": "jak to funguje",
     "howItWorksDesc": "ORLOJ načítá ověřené ABI ze Sourcify, řeší proxy implementace a generuje typovaný server MCP, který můžete svázat s libovolným agentem jedním příkazem.",
-    "howItWorksNativeDesc": "ORLOJ registruje nativní měnu řetězce (ETH, MATIC atd.) jako server MCP, zpřístupňuje nástroje pro zůstatek a převod, které může libovolný agent používat přímo."
+    "howItWorksNativeDesc": "ORLOJ registruje nativní měnu řetězce (ETH, MATIC atd.) jako server MCP, zpřístupňuje nástroje pro zůstatek a převod, které může libovolný agent používat přímo.",
+    "typeKaspa": "Kaspa covenant aplikace",
+    "kaspaArtifact": "Argent artifact.json",
+    "kaspaArtifactHint": "Soubor artifact.json z argentc build (ABI covenantu). Kaspa testnet-10.",
+    "kaspaArtifactInvalid": "Neplatný artifact",
+    "checkArtifact": "Artifact načten",
+    "howItWorksKaspaDesc": "ORLOJ načte Argent artifact (aktéři, vstupy, stav) a vytvoří jeden MCP nástroj pro každý vstup covenantu a čtení stavu přes kascov.io. Klíč z trezoru vašeho agenta je zároveň jeho Kaspa peněženkou."
   },
   "docs": {
     "pill": "dokumentace",

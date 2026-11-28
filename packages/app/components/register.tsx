@@ -21,7 +21,7 @@ const CHAIN_IDS: Record<string, number> = {
   Polygon: 137,
 };
 
-type RegisterMode = "contract" | "native";
+type RegisterMode = "contract" | "native" | "kaspa";
 
 export const Register = () => {
   const router = useRouter();
@@ -35,6 +35,26 @@ export const Register = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RegisterResult | null>(null);
+  // Kaspa: the argentc artifact.json (the covenant "ABI") uploaded by the user.
+  const [artifact, setArtifact] = useState<{ app: string; id: string } | null>(null);
+  const [artifactText, setArtifactText] = useState("");
+
+  const loadArtifact = async (file: File | undefined) => {
+    setArtifact(null);
+    setError(null);
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (parsed?.generator?.name !== "argentc" || typeof parsed?.app !== "string") {
+        throw new Error("not an argentc artifact.json");
+      }
+      setArtifactText(text);
+      setArtifact({ app: parsed.app, id: String(parsed.id ?? "") });
+    } catch (err) {
+      setError(`${t("register.kaspaArtifactInvalid")}: ${String(err)}`);
+    }
+  };
 
   const isCustomChain = !(chain in CHAIN_IDS);
   const resolvedChainId = isCustomChain
@@ -42,22 +62,31 @@ export const Register = () => {
     : (CHAIN_IDS[chain] ?? 1);
   const validCustomChainId = !isCustomChain || (/^\d+$/.test(customChainId.trim()) && parseInt(customChainId, 10) > 0);
   const validAddress = /^0x[a-fA-F0-9]{40}$/.test(address);
-  const canSubmit = !submitting && validCustomChainId && (mode === "native" || validAddress);
+  const canSubmit =
+    !submitting &&
+    (mode === "kaspa" ? artifact !== null : validCustomChainId && (mode === "native" || validAddress));
 
   const submit = async () => {
     setSubmitting(true);
     setError(null);
     try {
       const isNative = mode === "native";
-      const res = await fetch(isNative ? "/api/register-native" : "/api/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          isNative
-            ? { chainId: resolvedChainId, rpcUrl: rpcUrl || undefined }
-            : { address, chainId: resolvedChainId, rpcUrl: rpcUrl || undefined }
-        ),
-      });
+      const res =
+        mode === "kaspa"
+          ? await fetch("/api/register-kaspa-app", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: `{"network":"testnet-10","artifact":${artifactText}}`,
+            })
+          : await fetch(isNative ? "/api/register-native" : "/api/register", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(
+                isNative
+                  ? { chainId: resolvedChainId, rpcUrl: rpcUrl || undefined }
+                  : { address, chainId: resolvedChainId, rpcUrl: rpcUrl || undefined }
+              ),
+            });
       const data = await res.json();
       if (res.ok) {
         setResult(data as RegisterResult);
@@ -138,11 +167,23 @@ export const Register = () => {
               <div style={{ display: "grid", gap: 20 }}>
                 <Field label={t("register.typeLabel")}>
                   <Select
-                    value={mode === "contract" ? t("register.typeContract") : t("register.typeNative")}
-                    onChange={(v) =>
-                      setMode(v === t("register.typeNative") ? "native" : "contract")
+                    value={
+                      mode === "contract"
+                        ? t("register.typeContract")
+                        : mode === "native"
+                          ? t("register.typeNative")
+                          : t("register.typeKaspa")
                     }
-                    options={[t("register.typeContract"), t("register.typeNative")]}
+                    onChange={(v) =>
+                      setMode(
+                        v === t("register.typeNative")
+                          ? "native"
+                          : v === t("register.typeKaspa")
+                            ? "kaspa"
+                            : "contract"
+                      )
+                    }
+                    options={[t("register.typeContract"), t("register.typeNative"), t("register.typeKaspa")]}
                   />
                 </Field>
 
@@ -183,7 +224,19 @@ export const Register = () => {
                   </Field>
                 )}
 
-                {isCustomChain && (
+                {mode === "kaspa" && (
+                  <Field label={t("register.kaspaArtifact")} hint={t("register.kaspaArtifactHint")}>
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      aria-label={t("register.kaspaArtifact")}
+                      onChange={(e) => loadArtifact(e.target.files?.[0])}
+                      style={{ fontFamily: "var(--font-mono)", fontSize: 13 }}
+                    />
+                  </Field>
+                )}
+
+                {mode !== "kaspa" && isCustomChain && (
                   <Field
                     label={t("register.chainIdLabel")}
                     hint={t("register.chainIdHint")}
@@ -197,17 +250,19 @@ export const Register = () => {
                   </Field>
                 )}
 
-                <Field
-                  label={t("register.rpcUrl")}
-                  hint={t("register.rpcHint")}
-                >
-                  <Input
-                    value={rpcUrl}
-                    onChange={(e) => setRpcUrl(e.target.value)}
-                    placeholder="https://…"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  />
-                </Field>
+                {mode !== "kaspa" && (
+                  <Field
+                    label={t("register.rpcUrl")}
+                    hint={t("register.rpcHint")}
+                  >
+                    <Input
+                      value={rpcUrl}
+                      onChange={(e) => setRpcUrl(e.target.value)}
+                      placeholder="https://…"
+                      style={{ fontFamily: "var(--font-mono)" }}
+                    />
+                  </Field>
+                )}
               </div>
 
               {/* Error */}
@@ -284,7 +339,12 @@ export const Register = () => {
                   >
                     {t("register.checksLabel")}
                   </div>
-                  {(mode === "contract"
+                  {(mode === "kaspa"
+                    ? [
+                        [artifact ? `${t("register.checkArtifact")}: ${artifact.app}` : t("register.checkArtifact"), artifact !== null],
+                        [t("register.checkChain") + " · Kaspa testnet-10", true],
+                      ]
+                    : mode === "contract"
                     ? [
                         [t("register.checkAddress"), validAddress],
                         [t("register.checkChain"), true],
@@ -339,9 +399,11 @@ export const Register = () => {
                 >
                   {t("register.howItWorks")}
                 </span>
-                {mode === "native"
-                  ? t("register.howItWorksNativeDesc")
-                  : t("register.howItWorksDesc")}
+                {mode === "kaspa"
+                  ? t("register.howItWorksKaspaDesc")
+                  : mode === "native"
+                    ? t("register.howItWorksNativeDesc")
+                    : t("register.howItWorksDesc")}
               </div>
             </div>
           </div>

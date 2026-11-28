@@ -26,6 +26,7 @@ use crate::{
     db::{ContractMetaRow, DbPool},
     mcps::{
         evm_mcp::{EvmMcpServer, build_tools},
+        kaspa_mcp,
         native_mcp::{NativeMcpServer, build_native_tools, chain_info},
     },
     registry::{McpEntry, McpMeta, Registry},
@@ -108,7 +109,76 @@ async fn list_mcp(State(state): State<SharedState>) -> Response {
         })
         .collect();
 
+    let mut items = items;
+    items.push(json!({
+        "name": kaspa_mcp::native_name(), "chain": "kaspa", "network": crate::kaspa::NETWORK, "chainId": 0,
+        "contractName": "KAS", "nativeToken": true, "toolCount": kaspa_mcp::NATIVE_TOOL_COUNT,
+        "url": format!("/interface/{}/mcp", kaspa_mcp::native_name()),
+    }));
+    match state.db.list_kaspa_apps().await {
+        Ok(apps) => items.extend(apps.into_iter().map(|(app_id, network, app_name, artifact)| {
+            let name = kaspa_mcp::app_name(&app_id);
+            let tool_count = kaspa_mcp::app_tools(&artifact).map(|t| t.len()).unwrap_or(0);
+            json!({ "name": name, "chain": "kaspa", "network": network, "chainId": 0, "address": app_id,
+                    "contractName": app_name, "toolCount": tool_count, "url": format!("/interface/{name}/mcp") })
+        })),
+        Err(e) => eprintln!("[list_mcp] kaspa apps: {e:#}"),
+    }
+
     Json(json!(items)).into_response()
+}
+
+/// POST /register-kaspa-app
+/// Body: `{ artifact }` — the artifact.json argentc emits (the covenant "ABI").
+async fn register_kaspa_app(State(state): State<SharedState>, Json(body): Json<Value>) -> Response {
+    let network = body["network"].as_str().unwrap_or(crate::kaspa::NETWORK);
+    if network != crate::kaspa::NETWORK {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "only testnet-10 is supported" }))).into_response();
+    }
+    let artifact = &body["artifact"];
+    let (app_id, app_name) = match kaspa_mcp::validate_artifact(artifact) {
+        Ok(v) => v,
+        Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({ "error": format!("{e:#}") }))).into_response(),
+    };
+    if let Err(e) = state.db.upsert_kaspa_app(&app_id, network, &app_name, artifact).await {
+        eprintln!("[register-kaspa-app] db error: {e:#}");
+        return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "db error" }))).into_response();
+    }
+    let name = kaspa_mcp::app_name(&app_id);
+    Json(json!({ "name": name, "appId": app_id, "app": app_name, "network": network,
+                 "url": format!("/interface/{name}/mcp") }))
+        .into_response()
+}
+
+/// Kaspa MCPs carry no EVM rpc_url / registry entry; the artifact is read from DB per call.
+async fn handle_kaspa_mcp(state: &AppState, name: &str, agent_id: &str, body: &Bytes) -> Response {
+    let body_json: Value = match serde_json::from_slice(body) {
+        Ok(v) => v,
+        Err(e) => {
+            return (StatusCode::BAD_REQUEST, Json(json!({ "error": format!("invalid JSON: {e}") }))).into_response();
+        }
+    };
+    let prefix = format!("kaspa_{}_", crate::kaspa::NETWORK);
+    let result = match name.strip_prefix(&prefix) {
+        Some("native") => kaspa_mcp::dispatch_native(&state.db, agent_id, body_json).await,
+        Some(rest) if rest.starts_with("app_") => {
+            let app_id = &rest[4..];
+            // shortcut: artifact re-read from Postgres on every call; cache in Registry if it gets hot.
+            match state.db.load_kaspa_app(app_id, crate::kaspa::NETWORK).await {
+                Ok(Some(artifact)) => kaspa_mcp::dispatch_app(&state.db, agent_id, app_id, &artifact, body_json).await,
+                Ok(None) => return (StatusCode::NOT_FOUND, Json(json!({ "error": "not found" }))).into_response(),
+                Err(e) => {
+                    eprintln!("[mcp] kaspa load error: {e:#}");
+                    return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "load error" }))).into_response();
+                }
+            }
+        }
+        _ => return (StatusCode::NOT_FOUND, Json(json!({ "error": "not found" }))).into_response(),
+    };
+    if result.is_null() {
+        return StatusCode::ACCEPTED.into_response();
+    }
+    Json(result).into_response()
 }
 
 /// Validates scheme, connects, and verifies the chain ID.
@@ -374,6 +444,11 @@ async fn handle_mcp(
         Err(resp) => return resp,
     };
 
+    if name.starts_with("kaspa_") {
+        eprintln!("[mcp] running {name} for agent {agent_id}");
+        return handle_kaspa_mcp(&state, &name, &agent_id, &body).await;
+    }
+
     // Registry lookup with lazy-load fallback.
     let entry = match get_or_load(&state, &name).await {
         Ok(Some(e)) => e,
@@ -635,6 +710,7 @@ pub fn router(state: SharedState) -> Router {
         .route("/mcp", get(list_mcp))
         .route("/register", post(register))
         .route("/register-native", post(register_native))
+        .route("/register-kaspa-app", post(register_kaspa_app))
         .route("/interface/:name/mcp", post(handle_mcp))
         .layer(CorsLayer::permissive())
         .with_state(state)
