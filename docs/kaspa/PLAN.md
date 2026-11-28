@@ -5,7 +5,7 @@
 > - `docs/kaspa/ORLOJ_KASCOV.md`: **spec funcional principal** (tools MCP, flujos, kascov API, DA, guardrails)
 > - `docs/kaspa/ORLOJ_ARGENT.md`: Argent, forma del `artifact.json`, estado on-chain
 > - `docs/kaspa/ORLOJ_COVENANTS.md`: base SilverScript (tipos ABI, `silverscript-abi`)
-> - `docs/kaspa/KASPA_RESEARCH.md`: Kaspa general, L2 EVM (Igra/Kasplex), crates Rust
+> - `docs/kaspa/KASPA_RESEARCH.md`: Kaspa general (modelo UTXO, firmas, mass/fees), crates Rust. Ignora sus secciones de L2 EVM (Igra/Kasplex): **las L2 están fuera de alcance**
 >
 > Fecha del análisis: 2026-11-28. Repo analizado en `83ddd7a`. **No se compiló nada durante la investigación**; todo el código Kaspa/Argent está sin probar.
 > Reglas del repo: `AGENTS.md` (preguntar antes de añadir deps; Next.js 16 ≠ el que conoces; registry = Cargo, no pnpm). **No hacer commits**: el usuario commitea a mano (GPG).
@@ -19,7 +19,7 @@ Un agente con un bearer token `mcpk_live_*` de Orloj puede, sobre **Kaspa testne
 2. operar apps de covenants **Argent** (p.ej. `kcc20-reference` public mint): leer estado, simular y ejecutar entries. **MCP por app**, generado desde el `artifact.json`;
 3. todo firmado en background con la clave del **vault** del usuario, como hoy en EVM. El agente nunca ve la clave.
 
-Fuera de alcance: mainnet (solo `dry_run`), indexer propio (usamos **kascov.io**), UI pulida (la demo puede ir por curl/Claude Desktop), vProgs.
+Fuera de alcance: **L2 EVM (Igra, Kasplex): descartadas, no tocar EVM**; mainnet (solo `dry_run`), indexer propio (usamos **kascov.io**), UI pulida (la demo puede ir por curl/Claude Desktop), vProgs.
 
 ---
 
@@ -201,11 +201,6 @@ No hay que tocar las tablas de auth ni de vault. Para la fase 5 (Orbitport): `AL
 - `components/profile.tsx`: mostrar la dirección Kaspa del vault junto a la EVM (derivar en el registry: endpoint `GET /kaspa/address?vault=…` o en el cliente con la misma clave, aunque mejor en el servidor).
 - `components/register.tsx`: tercer modo "Kaspa app" (subir `artifact.json`). **Leer `node_modules/next/dist/docs/` antes** (Next 16).
 - Mejora de seguridad (se puede decir en el pitch): hoy `createWallet` genera la privkey **en el navegador** y la manda por la API de Next. Mejor generarla en el servidor o directamente en 1Claw.
-
-### Extra rápido — L2 EVM (Igra / Kasplex) · 30 min
-- `native_mcp.rs::chain_info`: `38833 → ("Igra", "iKAS")`, `38836 → ("Igra Galleon", "iKAS")`, `202555 → ("Kasplex", "KAS")`.
-- ⚠️ `sign_transaction.rs` construye **EIP-1559** con `estimate_eip1559_fees`. En Igra esto falla en la práctica (min gasPrice 1000 gwei; docs recomiendan **legacy** `gasPrice` ~1100 gwei; `eth_gasPrice` devuelve 1 gwei). Añadir override por chainId (legacy o `max_fee = max_priority = 1100 gwei` en Igra y `2000 gwei` en Kasplex), probarlo, y hacer polling del receipt (Igra devuelve el hash antes de minar).
-- Sourcify probablemente **no** tiene estas chains. El ABI viene de Blockscout (`https://explorer.igralabs.com/api?module=contract&action=getabi&address=…`, Kasplex: `https://api-explorer.kasplex.org/api`). Añadir un fallback en `sourcify.rs` → `blockscout.rs`. Detalles: `KASPA_RESEARCH.md §2-3`.
 
 ---
 
